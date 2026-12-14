@@ -723,14 +723,20 @@ class AccountMove(models.Model):
                     else tax_id.amount
                 )
 
-                if tax_code in total_taxes:
-                    total_taxes[tax_code]["Base"] += line.tax_base_amount
-                    total_taxes[tax_code]["Total"] += line.price_total
+                is_retention = tax_id.extract_is_retention()
+                if is_retention:
+                    # SAT requires positive retention rates
+                    tax_rate = abs(tax_rate)
+
+                key = (tax_code, is_retention)
+                if key in total_taxes:
+                    total_taxes[key]["Base"] += line.tax_base_amount
+                    total_taxes[key]["Total"] += line.price_total
                 else:
-                    total_taxes[tax_code] = {
+                    total_taxes[key] = {
                         "Name": tax_code,
                         "Rate": tax_rate,
-                        "IsRetention": tax_id.extract_is_retention(),
+                        "IsRetention": is_retention,
                         "Base": line.tax_base_amount,
                         "Total": line.price_total,
                     }
