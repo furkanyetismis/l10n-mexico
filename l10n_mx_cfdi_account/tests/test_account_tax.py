@@ -70,3 +70,18 @@ class TestAccountTax(TransactionCase):
             }
         )
         self.assertTrue(retention_tax.extract_is_retention())
+
+    def test_extract_l10n_mx_stock_withholding(self):
+        """Withholdings of the l10n_mx chart have no "RET" in their name."""
+        tax = self.env["account.tax"].create(
+            {
+                "name": "10% WH I S",
+                "amount": -10.0,
+                "amount_type": "percent",
+                "type_tax_use": "sale",
+                "tax_group_id": self.tax_group.id,
+                "l10n_mx_tax_type": "isr",
+            }
+        )
+        self.assertEqual(tax.extract_l10n_mx_tax_code(), "ISR")
+        self.assertTrue(tax.extract_is_retention())
