@@ -152,6 +152,32 @@ class TestAccountPayment(CFDIAccountTestCommon):
         taxes = payment._compute_taxes(invoice.amount_total, invoice)
         self.assertTrue(taxes)
 
+    def test_compute_taxes_with_withholding(self):
+        vals = {
+            "amount_type": "percent",
+            "type_tax_use": "sale",
+            "tax_group_id": self.tax_sale_a.tax_group_id.id,
+            "company_id": self.company.id,
+        }
+        taxes = self.env["account.tax"].create(
+            [
+                dict(vals, name="16%", amount=16.0),
+                dict(vals, name="10% WH I S", amount=-10.0, l10n_mx_tax_type="isr"),
+            ]
+        )
+        self.cfdi_product.taxes_id = [(6, 0, taxes.ids)]
+        invoice = self._post_cfdi_invoice(self._create_cfdi_invoice())
+        result = self.env["account.payment"]._compute_taxes(
+            invoice.amount_total, invoice
+        )
+        by_name = {tax["Name"]: tax for tax in result}
+        self.assertFalse(by_name["IVA"]["IsRetention"])
+        self.assertTrue(by_name["ISR"]["IsRetention"])
+        self.assertAlmostEqual(by_name["ISR"]["Rate"], 0.10)
+        self.assertAlmostEqual(by_name["ISR"]["Base"], 100.0)
+        self.assertAlmostEqual(by_name["ISR"]["Total"], 10.0)
+        self.assertAlmostEqual(by_name["IVA"]["Total"], 16.0)
+
     def test_cancel_payment_cfdi(self):
         invoice = self._post_cfdi_invoice(
             self._create_cfdi_invoice(
